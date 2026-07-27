@@ -252,7 +252,7 @@ function renderOrders() {
       <td class="mono">${esc(o.id)}</td>
       <td>${esc(o.customerName)}<br><span class="mono" style="color:var(--text-dim);font-size:0.72rem">${esc(o.phone)}</span></td>
       <td>${o.items.map(i => esc(i.name) + ' ×' + i.qty).join('<br>')}</td>
-      <td class="mono">EGP ${Number(o.totalPrice).toFixed(2)}</td>
+      <td class="mono">EGP ${o.totalPrice.toFixed(2)}</td>
       <td>
         <select class="status-select" data-status="${esc(o.id)}">
           ${['Pending','Preparing','Out for Delivery','Delivered','Cancelled'].map(s => `<option ${s === o.status ? 'selected' : ''}>${s}</option>`).join('')}
@@ -323,7 +323,7 @@ async function openInvoice(orderId) {
         <div class="invoice-row"><span>Driver</span><strong>${esc(o.driverName || '—')}</strong></div>
         <h3 style="margin-top:18px;">Items</h3>
         ${o.items.map(i => `<div class="invoice-row"><span>${esc(i.name)} × ${i.qty}</span><span>EGP ${(i.qty * i.price).toFixed(2)}</span></div>`).join('')}
-        <div class="invoice-row" style="font-size:1.1rem;border-top:2px solid #111;margin-top:8px;padding-top:10px;"><span>Total</span><strong>EGP ${Number(o.totalPrice).toFixed(2)}</strong></div>
+        <div class="invoice-row" style="font-size:1.1rem;border-top:2px solid #111;margin-top:8px;padding-top:10px;"><span>Total</span><strong>EGP ${o.totalPrice.toFixed(2)}</strong></div>
         <div style="text-align:center;margin-top:20px;">
           <img alt="QR code for ${esc(o.id)}" src="https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(o.id)}" />
           <p style="font-size:0.7rem;color:#999;">Scan to verify order ID</p>
@@ -348,7 +348,7 @@ function renderProducts() {
     <tr>
       <td>${esc(p.name)}</td>
       <td class="mono">${esc(p.category)}</td>
-      <td class="mono">EGP ${Number(p.price).toFixed(2)}</td>
+      <td class="mono">EGP ${p.price.toFixed(2)}</td>
       <td><span class="pill ${p.available ? 'pill-Delivered' : 'pill-Cancelled'}">${p.available ? 'Yes' : 'No'}</span></td>
       <td class="row-actions">
         <button class="btn btn-outline btn-sm" data-edit="${esc(p.id)}">Edit</button>
