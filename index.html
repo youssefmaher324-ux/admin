@@ -1,203 +1,166 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Citrine Ops — Admin Dashboard</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<title>دير - Monastery Guesthouse</title>
 <link rel="stylesheet" href="style.css" />
 </head>
 <body>
 
-<!-- ============================= LOGIN GATE ============================= -->
-<div class="gate-screen" id="gateScreen">
-  <div class="gate-card glass">
-    <div class="brand">CITRINE <span>ADMIN</span></div>
-    <p class="sub">Admin Dashboard — sign in with your admin account</p>
-    <input type="email" id="gateEmailInput" placeholder="Email" autocomplete="username" />
-    <input type="password" id="gatePasswordInput" placeholder="Password" autocomplete="current-password" />
-    <div class="gate-error" id="gateError"></div>
-    <button class="btn btn-primary btn-block" id="gateSubmit">Sign In</button>
-  </div>
-</div>
+<header class="topbar">
+  <div class="brand">⛪ نظام حجز الدير</div>
+  <nav class="nav">
+    <button class="navBtn" data-view="news">الأخبار</button>
+    <button class="navBtn" data-view="book">حجز جديد</button>
+    <button class="navBtn" data-view="bookings">حجوزاتي</button>
+    <button class="navBtn" id="authBtn" data-view="account">دخول / حسابي</button>
+  </nav>
+</header>
 
-<!-- ============================= DASHBOARD SHELL ============================= -->
-<div class="dash-shell" id="dashShell">
-  <aside class="sidebar">
-    <div class="brand">CITRINE <span>ADMIN</span></div>
-    <button class="nav-item active" data-panel="stats">📊 Statistics</button>
-    <button class="nav-item" data-panel="orders">📦 Orders</button>
-    <button class="nav-item" data-panel="products">🍊 Products</button>
-    <button class="nav-item" data-panel="drivers">🛵 Drivers</button>
-    <div class="sidebar-footer">
-      <span class="role-tag">ADMIN ACCESS</span>
-      <button class="btn btn-outline btn-block btn-sm" id="logoutBtn">Log Out</button>
-    </div>
-  </aside>
+<main id="app">
 
-  <div class="main-col">
-    <div class="topbar">
-      <h1 id="panelTitle">Statistics</h1>
-      <span class="live-dot">LIVE · REFRESHES EVERY 5S</span>
+  <!-- ============ NEWS ============ -->
+  <section id="view-news" class="view">
+    <h1>الأخبار والمواعيد</h1>
+    <div id="newsList" class="newsList"></div>
+  </section>
+
+  <!-- ============ BOOKING ============ -->
+  <section id="view-book" class="view" hidden>
+    <h1>حجز جديد</h1>
+    <div class="tabs">
+      <button class="tabBtn active" data-tab="individual">حجز فرد</button>
+      <button class="tabBtn" data-tab="full_room">حجز غرفة كاملة</button>
+      <button class="tabBtn" data-tab="retreat">حجز خلوة (مجموعة)</button>
     </div>
 
-    <!-- STATS PANEL -->
-    <section class="panel active" id="panel-stats">
-      <div class="stat-grid">
-        <div class="glass stat-card accent"><div class="label">Daily Sales</div><div class="value" id="statDaily">EGP 0</div></div>
-        <div class="glass stat-card accent"><div class="label">Monthly Sales</div><div class="value" id="statMonthly">EGP 0</div></div>
-        <div class="glass stat-card teal"><div class="label">Total Revenue</div><div class="value" id="statRevenue">EGP 0</div></div>
-        <div class="glass stat-card"><div class="label">Total Orders</div><div class="value" id="statTotal">0</div></div>
-        <div class="glass stat-card teal"><div class="label">Completed</div><div class="value" id="statCompleted">0</div></div>
-        <div class="glass stat-card danger"><div class="label">Cancelled</div><div class="value" id="statCancelled">0</div></div>
-      </div>
-      <div class="glass" style="padding:22px;margin-top:6px;">
-        <h3 style="font-family:var(--font-display);margin:0 0 14px;">Danger Zone</h3>
-        <p style="color:var(--text-dim);font-size:0.86rem;margin-bottom:16px;">These actions are permanent and cannot be undone.</p>
-        <div style="display:flex;gap:12px;flex-wrap:wrap;">
-          <button class="btn btn-danger" id="deleteCompletedBtn">Delete All Completed Orders</button>
-          <button class="btn btn-danger" id="deleteAllBtn">Delete ALL Orders</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- ORDERS PANEL -->
-    <section class="panel" id="panel-orders">
-      <div class="toolbar">
-        <input type="text" id="orderSearch" placeholder="Search by name, phone, order ID…" />
-        <select id="statusFilter">
-          <option value="">All statuses</option>
-          <option>Pending</option>
-          <option>Preparing</option>
-          <option>Out for Delivery</option>
-          <option>Delivered</option>
-          <option>Cancelled</option>
+    <form id="form-individual" class="bookingForm">
+      <label>النوع
+        <select name="gender" required>
+          <option value="male">ولد</option>
+          <option value="female">بنت</option>
         </select>
-        <div class="spacer"></div>
-        <button class="btn btn-outline btn-sm" id="refreshOrdersBtn">Refresh Now</button>
-      </div>
-      <div class="table-wrap glass">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>Order</th><th>Customer</th><th>Items</th><th>Total</th><th>Status</th><th>Driver</th><th>Placed</th><th>Actions</th>
-            </tr>
-          </thead>
-          <tbody id="ordersTbody">
-            <tr class="loading-row"><td colspan="8">Loading orders…</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- PRODUCTS PANEL -->
-    <section class="panel" id="panel-products">
-      <div class="toolbar">
-        <input type="text" id="productSearch" placeholder="Search products…" />
-        <div class="spacer"></div>
-        <button class="btn btn-primary btn-sm" id="addProductBtn">+ Add Product</button>
-      </div>
-      <div class="table-wrap glass">
-        <table class="data-table">
-          <thead>
-            <tr><th>Product</th><th>Category</th><th>Price</th><th>Available</th><th>Actions</th></tr>
-          </thead>
-          <tbody id="productsTbody">
-            <tr class="loading-row"><td colspan="5">Loading products…</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- DRIVERS PANEL -->
-    <section class="panel" id="panel-drivers">
-      <div class="toolbar">
-        <div class="spacer"></div>
-        <button class="btn btn-primary btn-sm" id="addDriverBtn">+ Add Driver</button>
-      </div>
-      <div class="table-wrap glass">
-        <table class="data-table">
-          <thead><tr><th>Driver ID</th><th>Name</th><th>Phone</th><th>Available</th><th>Actions</th></tr></thead>
-          <tbody id="driversTbody">
-            <tr class="loading-row"><td colspan="5">Loading drivers…</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-  </div>
-</div>
-
-<!-- ============================= DRIVER FORM MODAL ============================= -->
-<div class="modal-scrim" id="driverFormModalScrim">
-  <div class="modal glass">
-    <h2 id="driverFormTitle">Add Driver</h2>
-    <form id="driverForm">
-      <input type="hidden" id="dId" />
-      <div class="form-field"><label>Driver Name</label><input type="text" id="dName" required /></div>
-      <div class="form-field"><label>Phone</label><input type="tel" id="dPhone" /></div>
-      <label class="check-row"><input type="checkbox" id="dAvailable" checked /> Available for assignment</label>
-      <div class="modal-actions">
-        <button type="button" class="btn btn-outline" id="driverFormCancel">Cancel</button>
-        <button type="submit" class="btn btn-primary">Save Driver</button>
-      </div>
+      </label>
+      <label>تاريخ الوصول <input type="date" name="arrivalDate" required /></label>
+      <label>تاريخ المغادرة <input type="date" name="departureDate" required /></label>
+      <label>الكنيسة <input type="text" name="churchName" /></label>
+      <label>رقم الهاتف <input type="tel" name="phone" required /></label>
+      <label>العنوان <input type="text" name="address" /></label>
+      <label>المحافظة <input type="text" name="governorate" /></label>
+      <label>ملاحظات <textarea name="notes"></textarea></label>
+      <button type="submit">إرسال طلب الحجز</button>
     </form>
-  </div>
-</div>
 
-<!-- ============================= PRODUCT MODAL ============================= -->
-<div class="modal-scrim" id="productModalScrim">
-  <div class="modal glass">
-    <h2 id="productModalTitle">Add Product</h2>
-    <form id="productForm">
-      <input type="hidden" id="pId" />
-      <div class="form-field"><label>Name</label><input type="text" id="pName" required /></div>
-      <div class="form-field"><label>Description</label><textarea id="pDescription" rows="2"></textarea></div>
-      <div class="form-field"><label>Price (EGP)</label><input type="number" id="pPrice" step="0.01" min="0" required /></div>
-      <div class="form-field">
-        <label>Category</label>
-        <select id="pCategory">
-          <option>Citrus</option><option>Green</option><option>Berry</option>
-          <option>Tropical</option><option>Shots</option><option>Smoothie</option><option>Other</option>
+    <form id="form-full_room" class="bookingForm" hidden>
+      <label>عدد أفراد الأسرة <input type="number" name="familySize" min="1" required /></label>
+      <label>تاريخ الوصول <input type="date" name="arrivalDate" required /></label>
+      <label>تاريخ المغادرة <input type="date" name="departureDate" required /></label>
+      <label>الكنيسة <input type="text" name="churchName" /></label>
+      <label>رقم الهاتف <input type="tel" name="phone" required /></label>
+      <label>العنوان <input type="text" name="address" /></label>
+      <label>المحافظة <input type="text" name="governorate" /></label>
+      <label>ملاحظات <textarea name="notes"></textarea></label>
+      <button type="submit">إرسال طلب الحجز</button>
+    </form>
+
+    <form id="form-retreat" class="bookingForm" hidden>
+      <label>اسم الكنيسة <input type="text" name="churchName" required /></label>
+      <label>اسم المسؤول <input type="text" name="contactName" required /></label>
+      <label>رقم الهاتف <input type="tel" name="phone" required /></label>
+      <label>عدد الأفراد <input type="number" name="groupSize" min="1" required /></label>
+      <label>أولاد أم بنات
+        <select name="gender" required>
+          <option value="male">أولاد</option>
+          <option value="female">بنات</option>
         </select>
-      </div>
-      <div class="form-field"><label>Image URL</label><input type="url" id="pImage" placeholder="https://…" /></div>
-      <label class="check-row"><input type="checkbox" id="pAvailable" checked /> Available on customer site</label>
-      <div class="modal-actions">
-        <button type="button" class="btn btn-outline" id="productModalCancel">Cancel</button>
-        <button type="submit" class="btn btn-primary" id="productModalSave">Save Product</button>
-      </div>
+      </label>
+      <label>تاريخ الوصول <input type="date" name="arrivalDate" required /></label>
+      <label>تاريخ المغادرة <input type="date" name="departureDate" required /></label>
+      <label>العنوان <input type="text" name="address" /></label>
+      <label>المحافظة <input type="text" name="governorate" /></label>
+      <label>ملاحظات <textarea name="notes"></textarea></label>
+      <button type="submit">إرسال طلب الحجز</button>
     </form>
-  </div>
-</div>
 
-<!-- ============================= ASSIGN DRIVER MODAL ============================= -->
-<div class="modal-scrim" id="driverModalScrim">
-  <div class="modal glass">
-    <h2>Assign Delivery Driver</h2>
-    <div class="form-field">
-      <label>Driver</label>
-      <select id="driverSelect"></select>
-    </div>
-    <div class="modal-actions">
-      <button type="button" class="btn btn-outline" id="driverModalCancel">Cancel</button>
-      <button type="button" class="btn btn-primary" id="driverModalConfirm">Assign</button>
-    </div>
-  </div>
-</div>
+    <div id="bookingResult" class="resultBox" hidden></div>
+  </section>
 
-<!-- ============================= INVOICE MODAL ============================= -->
-<div class="modal-scrim" id="invoiceModalScrim">
-  <div class="modal glass" id="invoiceModal" style="max-width:520px;">
-    <div id="invoiceContent"></div>
-    <div class="modal-actions">
-      <button type="button" class="btn btn-outline" id="invoiceClose">Close</button>
-      <button type="button" class="btn btn-primary" id="invoicePrint">🖨 Print Invoice</button>
-    </div>
-  </div>
-</div>
+  <!-- ============ MY BOOKINGS ============ -->
+  <section id="view-bookings" class="view" hidden>
+    <h1>حجوزاتي</h1>
+    <div id="myBookingsList" class="bookingsList"></div>
+  </section>
 
-<div class="toast" id="toast"></div>
+  <!-- ============ ACCOUNT ============ -->
+  <section id="view-account" class="view" hidden>
+
+    <div id="accLoggedOut">
+      <div class="tabs">
+        <button class="tabBtn active" data-authtab="login">تسجيل الدخول</button>
+        <button class="tabBtn" data-authtab="register">إنشاء حساب</button>
+        <button class="tabBtn" data-authtab="forgot">نسيت كلمة المرور</button>
+      </div>
+
+      <form id="loginForm" class="authForm">
+        <label>البريد الإلكتروني <input type="email" name="email" required /></label>
+        <label>كلمة المرور <input type="password" name="password" required /></label>
+        <button type="submit">دخول</button>
+        <p class="hint" id="loginHint"></p>
+      </form>
+
+      <form id="registerForm" class="authForm" hidden>
+        <label>الاسم <input type="text" name="name" required /></label>
+        <label>البريد الإلكتروني <input type="email" name="email" required /></label>
+        <label>رقم الهاتف <input type="tel" name="phone" /></label>
+        <label>كلمة المرور <input type="password" name="password" minlength="8" required /></label>
+        <button type="submit">إنشاء حساب</button>
+      </form>
+
+      <form id="verifyEmailForm" class="authForm" hidden>
+        <p>تم إرسال رمز تفعيل مكوّن من 6 أرقام إلى بريدك الإلكتروني.</p>
+        <label>البريد الإلكتروني <input type="email" name="email" required /></label>
+        <label>رمز التفعيل (OTP) <input type="text" name="code" maxlength="6" required /></label>
+        <button type="submit">تفعيل الحساب</button>
+        <button type="button" id="resendOtpBtn">إعادة إرسال الرمز</button>
+      </form>
+
+      <form id="forgotForm" class="authForm" hidden>
+        <label>البريد الإلكتروني <input type="email" name="email" required /></label>
+        <button type="submit">إرسال رمز إعادة التعيين</button>
+      </form>
+
+      <form id="resetForm" class="authForm" hidden>
+        <label>البريد الإلكتروني <input type="email" name="email" required /></label>
+        <label>الرمز (OTP) <input type="text" name="code" maxlength="6" required /></label>
+        <label>كلمة المرور الجديدة <input type="password" name="newPassword" minlength="8" required /></label>
+        <button type="submit">تعيين كلمة المرور</button>
+      </form>
+    </div>
+
+    <div id="accLoggedIn" hidden>
+      <h1>حسابي</h1>
+      <p id="profileInfo"></p>
+      <button id="logoutBtn">تسجيل الخروج</button>
+
+      <h2>تغيير كلمة المرور</h2>
+      <form id="changePasswordRequestForm" class="authForm">
+        <p>سيتم إرسال رمز تأكيد إلى بريدك الإلكتروني.</p>
+        <button type="submit">إرسال رمز التأكيد</button>
+      </form>
+      <form id="changePasswordConfirmForm" class="authForm" hidden>
+        <label>كلمة المرور الحالية <input type="password" name="currentPassword" required /></label>
+        <label>كلمة المرور الجديدة <input type="password" name="newPassword" minlength="8" required /></label>
+        <label>تأكيد كلمة المرور الجديدة <input type="password" name="confirmPassword" minlength="8" required /></label>
+        <label>رمز التأكيد (OTP) <input type="text" name="code" maxlength="6" required /></label>
+        <button type="submit">تغيير كلمة المرور</button>
+      </form>
+    </div>
+  </section>
+
+</main>
+
+<div id="toast" class="toast" hidden></div>
 
 <script src="app.js"></script>
 </body>
