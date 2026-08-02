@@ -2,38 +2,36 @@ const CONFIG = {
   API_URL: 'https://server-production-036d.up.railway.app/api',
 };
 
-let TOKEN = localStorage.getItem('monastery_token') || null;
-let USER = JSON.parse(localStorage.getItem('monastery_user') || 'null');
-let pendingVerifyEmail = null; // email waiting on OTP after registration
+let TOKEN = localStorage.getItem('monastery_admin_token') || null;
+let USER = JSON.parse(localStorage.getItem('monastery_admin_user') || 'null');
 
 document.addEventListener('DOMContentLoaded', () => {
+  if (TOKEN && USER) showDashboard();
+  initLogin();
   initNav();
-  initAuthTabs();
-  initAuthForms();
-  refreshAuthUI();
-  loadNews();
-  initBookingTabs();
-  initBookingForms();
+  initRooms();
+  initNews();
+  initBookings();
+  initUsers();
 });
 
 // ---------------------------------------------------------------------------
 // API helper
 // ---------------------------------------------------------------------------
-async function api(path, { method = 'GET', body, auth = true } = {}) {
-  const headers = { 'Content-Type': 'application/json' };
-  if (auth && TOKEN) headers['Authorization'] = `Bearer ${TOKEN}`;
+async function api(path, { method = 'GET', body, isForm = false } = {}) {
+  const headers = {};
+  if (TOKEN) headers['Authorization'] = `Bearer ${TOKEN}`;
+  if (!isForm) headers['Content-Type'] = 'application/json';
   const res = await fetch(`${CONFIG.API_URL}${path}`, {
     method,
     headers,
-    body: body ? JSON.stringify(body) : undefined,
+    body: isForm ? body : body ? JSON.stringify(body) : undefined,
   });
   let data = null;
-  try { data = await res.json(); } catch (_) { /* empty body */ }
+  try { data = await res.json(); } catch (_) {}
   if (!res.ok) {
     const message = (data && (data.message || data.error)) || `Request failed (${res.status})`;
-    const err = new Error(Array.isArray(message) ? message.join(', ') : message);
-    err.details = data;
-    throw err;
+    throw new Error(Array.isArray(message) ? message.join(', ') : message);
   }
   return data;
 }
@@ -47,372 +45,367 @@ function toast(msg, isError = false) {
   toast._t = setTimeout(() => { el.hidden = true; }, 5000);
 }
 
-// ---------------------------------------------------------------------------
-// Navigation
-// ---------------------------------------------------------------------------
-function initNav() {
-  document.querySelectorAll('.navBtn').forEach((btn) => {
-    btn.addEventListener('click', () => showView(btn.dataset.view));
-  });
-}
-
-function showView(view) {
-  document.querySelectorAll('.view').forEach((v) => (v.hidden = true));
-  document.getElementById(`view-${view}`).hidden = false;
-  if (view === 'bookings') loadMyBookings();
-  if (view === 'account') refreshAuthUI();
-}
-
-// ---------------------------------------------------------------------------
-// Auth
-// ---------------------------------------------------------------------------
-function setSession(token, user) {
-  TOKEN = token;
-  USER = user;
-  localStorage.setItem('monastery_token', token);
-  localStorage.setItem('monastery_user', JSON.stringify(user));
-  refreshAuthUI();
-}
-
-function clearSession() {
-  TOKEN = null;
-  USER = null;
-  localStorage.removeItem('monastery_token');
-  localStorage.removeItem('monastery_user');
-  refreshAuthUI();
-}
-
-function refreshAuthUI() {
-  const authBtn = document.getElementById('authBtn');
-  const loggedOut = document.getElementById('accLoggedOut');
-  const loggedIn = document.getElementById('accLoggedIn');
-  if (USER && TOKEN) {
-    authBtn.textContent = `👤 ${USER.name || 'حسابي'}`;
-    loggedOut.hidden = true;
-    loggedIn.hidden = false;
-    document.getElementById('profileInfo').textContent = `${USER.name || ''} — ${USER.email || ''}`;
-  } else {
-    authBtn.textContent = 'دخول / حسابي';
-    loggedOut.hidden = false;
-    loggedIn.hidden = true;
-  }
-}
-
-function initAuthTabs() {
-  document.querySelectorAll('[data-authtab]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('[data-authtab]').forEach((b) => b.classList.remove('active'));
-      btn.classList.add('active');
-      ['login', 'register', 'forgot'].forEach((name) => {
-        document.getElementById(`${name}Form`).hidden = name !== btn.dataset.authtab;
-      });
-      document.getElementById('verifyEmailForm').hidden = true;
-      document.getElementById('resetForm').hidden = true;
-    });
-  });
-}
-
-function initAuthForms() {
-  document.getElementById('loginForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const fd = new FormData(e.target);
-    try {
-      const data = await api('/auth/login', { method: 'POST', auth: false, body: { email: fd.get('email'), password: fd.get('password') } });
-      setSession(data.accessToken, data.user);
-      toast('تم تسجيل الدخول بنجاح');
-      showView('news');
-    } catch (err) {
-      if (/verify your email/i.test(err.message)) {
-        document.getElementById('loginHint').textContent = 'يجب تفعيل البريد الإلكتروني أولاً.';
-        pendingVerifyEmail = fd.get('email');
-        showVerifyEmailForm(fd.get('email'));
-      } else {
-        toast(err.message, true);
-      }
-    }
-  });
-
-  document.getElementById('registerForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const fd = new FormData(e.target);
-    try {
-      await api('/auth/register', {
-        method: 'POST',
-        auth: false,
-        body: { name: fd.get('name'), email: fd.get('email'), phone: fd.get('phone') || undefined, password: fd.get('password') },
-      });
-      toast('تم إنشاء الحساب. تحقق من بريدك الإلكتروني لإدخال رمز التفعيل.');
-      showVerifyEmailForm(fd.get('email'));
-    } catch (err) {
-      toast(err.message, true);
-    }
-  });
-
-  document.getElementById('verifyEmailForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const fd = new FormData(e.target);
-    try {
-      await api('/auth/verify-email', { method: 'POST', auth: false, body: { email: fd.get('email'), code: fd.get('code') } });
-      toast('تم تفعيل الحساب بنجاح. يمكنك تسجيل الدخول الآن.');
-      document.getElementById('verifyEmailForm').hidden = true;
-      document.querySelector('[data-authtab="login"]').click();
-    } catch (err) {
-      toast(err.message, true);
-    }
-  });
-
-  document.getElementById('resendOtpBtn').addEventListener('click', async () => {
-    const email = document.querySelector('#verifyEmailForm [name="email"]').value || pendingVerifyEmail;
-    if (!email) return toast('أدخل البريد الإلكتروني أولاً', true);
-    try {
-      await api('/auth/resend-verification', { method: 'POST', auth: false, body: { email } });
-      toast('تم إرسال رمز جديد إلى بريدك الإلكتروني.');
-    } catch (err) {
-      toast(err.message, true);
-    }
-  });
-
-  document.getElementById('forgotForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const fd = new FormData(e.target);
-    try {
-      await api('/auth/forgot-password', { method: 'POST', auth: false, body: { email: fd.get('email') } });
-      toast('إذا كان البريد مسجلاً، تم إرسال رمز إعادة التعيين.');
-      document.getElementById('forgotForm').hidden = true;
-      document.getElementById('resetForm').hidden = false;
-      document.querySelector('#resetForm [name="email"]').value = fd.get('email');
-    } catch (err) {
-      toast(err.message, true);
-    }
-  });
-
-  document.getElementById('resetForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const fd = new FormData(e.target);
-    try {
-      await api('/auth/reset-password', {
-        method: 'POST',
-        auth: false,
-        body: { email: fd.get('email'), code: fd.get('code'), newPassword: fd.get('newPassword') },
-      });
-      toast('تم تغيير كلمة المرور بنجاح. سجّل الدخول الآن.');
-      document.getElementById('resetForm').hidden = true;
-      document.querySelector('[data-authtab="login"]').click();
-    } catch (err) {
-      toast(err.message, true);
-    }
-  });
-
-  document.getElementById('logoutBtn').addEventListener('click', () => {
-    clearSession();
-    toast('تم تسجيل الخروج');
-    showView('news');
-  });
-
-  document.getElementById('changePasswordRequestForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    try {
-      await api('/auth/change-password/request', { method: 'POST' });
-      toast('تم إرسال رمز التأكيد إلى بريدك الإلكتروني.');
-      document.getElementById('changePasswordConfirmForm').hidden = false;
-    } catch (err) {
-      toast(err.message, true);
-    }
-  });
-
-  document.getElementById('changePasswordConfirmForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const fd = new FormData(e.target);
-    if (fd.get('newPassword') !== fd.get('confirmPassword')) {
-      return toast('كلمتا المرور غير متطابقتين', true);
-    }
-    try {
-      await api('/auth/change-password/confirm', {
-        method: 'POST',
-        body: { currentPassword: fd.get('currentPassword'), newPassword: fd.get('newPassword'), code: fd.get('code') },
-      });
-      toast('تم تغيير كلمة المرور بنجاح. الرجاء تسجيل الدخول مجدداً.');
-      clearSession();
-      showView('news');
-    } catch (err) {
-      toast(err.message, true);
-    }
-  });
-}
-
-function showVerifyEmailForm(email) {
-  document.querySelectorAll('#accLoggedOut form').forEach((f) => (f.hidden = true));
-  const form = document.getElementById('verifyEmailForm');
-  form.hidden = false;
-  document.querySelector('#verifyEmailForm [name="email"]').value = email || '';
-}
-
-// ---------------------------------------------------------------------------
-// News
-// ---------------------------------------------------------------------------
-async function loadNews() {
-  const container = document.getElementById('newsList');
-  try {
-    const posts = await api('/news', { auth: false });
-    if (!posts.length) {
-      container.innerHTML = '<p>لا توجد أخبار حالياً.</p>';
-      return;
-    }
-    container.innerHTML = posts.map(newsCardHtml).join('');
-  } catch (err) {
-    container.innerHTML = `<p class="error">تعذر تحميل الأخبار: ${escapeHtml(err.message)}</p>`;
-  }
-}
-
-const NEWS_CATEGORY_LABELS = {
-  news: 'خبر',
-  mass_schedule: 'مواعيد قداسات',
-  conference: 'مؤتمر',
-  meeting: 'اجتماع',
-  event: 'مناسبة',
-};
-
-function newsCardHtml(post) {
-  const images = (post.media || []).filter((m) => m.type === 'image');
-  const files = (post.media || []).filter((m) => m.type === 'file');
-  return `
-    <article class="newsCard ${post.isPinned ? 'pinned' : ''}">
-      ${post.isPinned ? '<span class="pin">📌 مثبّت</span>' : ''}
-      <span class="badge">${NEWS_CATEGORY_LABELS[post.category] || post.category}</span>
-      <h3>${escapeHtml(post.title)}</h3>
-      ${post.body ? `<p>${escapeHtml(post.body)}</p>` : ''}
-      ${images.length ? `<div class="newsImages">${images.map((i) => `<img src="${i.url}" alt="" loading="lazy" />`).join('')}</div>` : ''}
-      ${files.length ? `<div class="newsFiles">${files.map((f) => `<a href="${f.url}" target="_blank" rel="noopener">📎 ${escapeHtml(f.fileName || 'ملف')}</a>`).join('')}</div>` : ''}
-    </article>`;
-}
-
 function escapeHtml(str) {
   return String(str ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
 // ---------------------------------------------------------------------------
-// Booking creation
+// Login / session
 // ---------------------------------------------------------------------------
-function initBookingTabs() {
-  document.querySelectorAll('#view-book [data-tab]').forEach((btn) => {
+function initLogin() {
+  document.getElementById('loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    try {
+      const data = await api('/auth/login', { method: 'POST', body: { email: fd.get('email'), password: fd.get('password') } });
+      TOKEN = data.accessToken;
+      USER = data.user;
+      localStorage.setItem('monastery_admin_token', TOKEN);
+      localStorage.setItem('monastery_admin_user', JSON.stringify(USER));
+      await api('/rooms'); // super_admin/booking_manager-only — confirms this account has a staff role
+      showDashboard();
+    } catch (err) {
+      document.getElementById('loginHint').textContent = err.message;
+      TOKEN = null;
+      localStorage.removeItem('monastery_admin_token');
+    }
+  });
+
+  document.getElementById('logoutBtn').addEventListener('click', () => {
+    TOKEN = null;
+    USER = null;
+    localStorage.removeItem('monastery_admin_token');
+    localStorage.removeItem('monastery_admin_user');
+    document.getElementById('dashboard').hidden = true;
+    document.getElementById('loginScreen').hidden = false;
+  });
+}
+
+function showDashboard() {
+  document.getElementById('loginScreen').hidden = true;
+  document.getElementById('dashboard').hidden = false;
+  loadStats();
+  loadRooms();
+}
+
+// ---------------------------------------------------------------------------
+// Navigation
+// ---------------------------------------------------------------------------
+function initNav() {
+  document.querySelectorAll('.navBtn[data-view]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('#view-book [data-tab]').forEach((b) => b.classList.remove('active'));
-      btn.classList.add('active');
-      ['individual', 'full_room', 'retreat'].forEach((t) => {
-        document.getElementById(`form-${t}`).hidden = t !== btn.dataset.tab;
-      });
-      document.getElementById('bookingResult').hidden = true;
+      document.querySelectorAll('.view').forEach((v) => (v.hidden = true));
+      document.getElementById(`view-${btn.dataset.view}`).hidden = false;
+      if (btn.dataset.view === 'stats') loadStats();
+      if (btn.dataset.view === 'rooms') loadRooms();
+      if (btn.dataset.view === 'news') loadNewsAdmin();
+      if (btn.dataset.view === 'bookings') loadAdminBookings();
+      if (btn.dataset.view === 'users') loadUsers();
     });
   });
 }
 
-function initBookingForms() {
-  document.getElementById('form-individual').addEventListener('submit', (e) => submitBooking(e, '/bookings/individual'));
-  document.getElementById('form-full_room').addEventListener('submit', (e) => submitBooking(e, '/bookings/full-room'));
-  document.getElementById('form-retreat').addEventListener('submit', (e) => submitBooking(e, '/bookings/retreat'));
-}
-
-async function submitBooking(e, path) {
-  e.preventDefault();
-  if (!TOKEN) {
-    toast('الرجاء تسجيل الدخول أولاً لإتمام الحجز', true);
-    showView('account');
-    return;
-  }
-  const fd = new FormData(e.target);
-  const body = {};
-  fd.forEach((value, key) => {
-    if (value === '') return;
-    body[key] = ['familySize', 'groupSize'].includes(key) ? Number(value) : value;
-  });
-  if (body.arrivalDate) body.arrivalDate = new Date(body.arrivalDate).toISOString();
-  if (body.departureDate) body.departureDate = new Date(body.departureDate).toISOString();
-
-  const resultBox = document.getElementById('bookingResult');
+// ---------------------------------------------------------------------------
+// Stats (simple counts derived from bookings + rooms lists — no dedicated
+// stats endpoint was added, so this stays a lightweight client-side rollup)
+// ---------------------------------------------------------------------------
+async function loadStats() {
+  const grid = document.getElementById('statsGrid');
+  grid.innerHTML = '<p>جارِ التحميل...</p>';
   try {
-    const booking = await api(path, { method: 'POST', body });
-    resultBox.hidden = false;
-    resultBox.className = 'resultBox success';
-    let extra = '';
-    if (booking.bedsRemainingInRoom !== undefined) {
-      extra = booking.bedsRemainingInRoom <= 1 ? '<p>⚠️ تبقّى سرير واحد فقط في هذه الغرفة.</p>' : '';
-    }
-    resultBox.innerHTML = `<p>✅ تم استلام طلب الحجز وهو الآن قيد المراجعة.</p>${extra}`;
-    e.target.reset();
+    const [rooms, bookings] = await Promise.all([api('/rooms'), api('/bookings')]);
+    const totalBeds = rooms.reduce((s, r) => s + r.capacity, 0);
+    const byStatus = {};
+    bookings.forEach((b) => { byStatus[b.status] = (byStatus[b.status] || 0) + 1; });
+    grid.innerHTML = `
+      <div class="statCard"><span class="statNum">${rooms.length}</span><span>غرفة</span></div>
+      <div class="statCard"><span class="statNum">${totalBeds}</span><span>سرير</span></div>
+      <div class="statCard"><span class="statNum">${byStatus.pending || 0}</span><span>طلبات قيد المراجعة</span></div>
+      <div class="statCard"><span class="statNum">${byStatus.approved || 0}</span><span>حجوزات مقبولة</span></div>
+      <div class="statCard"><span class="statNum">${byStatus.checked_in || 0}</span><span>ضيوف حاليون</span></div>
+      <div class="statCard"><span class="statNum">${byStatus.completed || 0}</span><span>إقامات مكتملة</span></div>
+    `;
   } catch (err) {
-    resultBox.hidden = false;
-    resultBox.className = 'resultBox error';
-    let html = `<p>❌ ${escapeHtml(err.message)}</p>`;
-    const suggestion = err.details && err.details.suggestion;
-    if (suggestion) {
-      const arr = new Date(suggestion.arrivalDate).toLocaleDateString('ar-EG');
-      const dep = new Date(suggestion.departureDate).toLocaleDateString('ar-EG');
-      html += `<p>أقرب موعد متاح: من ${arr} إلى ${dep}</p>`;
-    }
-    resultBox.innerHTML = html;
+    grid.innerHTML = `<p class="error">${escapeHtml(err.message)}</p>`;
   }
 }
 
 // ---------------------------------------------------------------------------
-// My bookings
+// Rooms
 // ---------------------------------------------------------------------------
-const BOOKING_STATUS_LABELS = {
-  pending: 'قيد المراجعة',
-  approved: 'مقبول',
-  rejected: 'مرفوض',
-  checked_in: 'تم تسجيل الوصول',
-  completed: 'مكتمل',
-  cancelled: 'ملغى',
-};
-const BOOKING_TYPE_LABELS = { individual: 'حجز فرد', full_room: 'غرفة كاملة', retreat: 'خلوة جماعية' };
-
-async function loadMyBookings() {
-  const container = document.getElementById('myBookingsList');
-  if (!TOKEN) {
-    container.innerHTML = '<p>سجّل الدخول لعرض حجوزاتك.</p>';
-    return;
-  }
-  try {
-    const bookings = await api('/users/me/bookings');
-    if (!bookings.length) {
-      container.innerHTML = '<p>لا توجد حجوزات بعد.</p>';
-      return;
+function initRooms() {
+  document.getElementById('roomForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const id = fd.get('id');
+    const body = {
+      number: fd.get('number'),
+      capacity: Number(fd.get('capacity')),
+      type: fd.get('type') || undefined,
+      notes: fd.get('notes') || undefined,
+    };
+    try {
+      if (id) {
+        await api(`/rooms/${id}`, { method: 'PATCH', body });
+        toast('تم تحديث الغرفة');
+      } else {
+        await api('/rooms', { method: 'POST', body });
+        toast('تمت إضافة الغرفة');
+      }
+      resetRoomForm();
+      loadRooms();
+    } catch (err) {
+      toast(err.message, true);
     }
-    container.innerHTML = bookings.map(bookingCardHtml).join('');
-    container.querySelectorAll('[data-cancel]').forEach((btn) => {
-      btn.addEventListener('click', () => cancelBooking(btn.dataset.cancel));
-    });
+  });
+
+  document.getElementById('roomFormCancel').addEventListener('click', resetRoomForm);
+}
+
+function resetRoomForm() {
+  const form = document.getElementById('roomForm');
+  form.reset();
+  form.elements.id.value = '';
+  document.getElementById('roomFormCancel').hidden = true;
+}
+
+async function loadRooms() {
+  const tbody = document.getElementById('roomsTableBody');
+  try {
+    const rooms = await api('/rooms');
+    tbody.innerHTML = rooms.map((r) => `
+      <tr>
+        <td>${escapeHtml(r.number)}</td>
+        <td>${r.capacity}</td>
+        <td>${escapeHtml(r.type || '-')}</td>
+        <td>${r.isActive ? 'نشطة' : 'موقوفة'}</td>
+        <td>
+          <button data-edit="${r.id}">تعديل</button>
+          <button data-toggle="${r.id}" data-active="${r.isActive}">${r.isActive ? 'إيقاف' : 'تفعيل'}</button>
+          <button data-delete="${r.id}">حذف</button>
+        </td>
+      </tr>`).join('');
+
+    tbody.querySelectorAll('[data-edit]').forEach((btn) => btn.addEventListener('click', () => {
+      const room = rooms.find((r) => r.id === btn.dataset.edit);
+      const form = document.getElementById('roomForm');
+      form.elements.id.value = room.id;
+      form.elements.number.value = room.number;
+      form.elements.capacity.value = room.capacity;
+      form.elements.type.value = room.type || '';
+      form.elements.notes.value = room.notes || '';
+      document.getElementById('roomFormCancel').hidden = false;
+    }));
+    tbody.querySelectorAll('[data-toggle]').forEach((btn) => btn.addEventListener('click', async () => {
+      try {
+        await api(`/rooms/${btn.dataset.toggle}`, { method: 'PATCH', body: { isActive: btn.dataset.active !== 'true' } });
+        loadRooms();
+      } catch (err) { toast(err.message, true); }
+    }));
+    tbody.querySelectorAll('[data-delete]').forEach((btn) => btn.addEventListener('click', async () => {
+      if (!confirm('حذف هذه الغرفة نهائياً؟')) return;
+      try {
+        await api(`/rooms/${btn.dataset.delete}`, { method: 'DELETE' });
+        loadRooms();
+      } catch (err) { toast(err.message, true); }
+    }));
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan="5" class="error">${escapeHtml(err.message)}</td></tr>`;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// News
+// ---------------------------------------------------------------------------
+const NEWS_CATEGORY_LABELS = {
+  news: 'خبر', mass_schedule: 'مواعيد قداسات', conference: 'مؤتمر', meeting: 'اجتماع', event: 'مناسبة',
+};
+
+function initNews() {
+  document.getElementById('newsForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const id = fd.get('id');
+    const body = {
+      title: fd.get('title'),
+      body: fd.get('body') || undefined,
+      category: fd.get('category'),
+      isPinned: fd.get('isPinned') === 'on',
+    };
+    try {
+      if (id) {
+        await api(`/news/${id}`, { method: 'PATCH', body });
+        toast('تم تحديث الخبر');
+      } else {
+        await api('/news', { method: 'POST', body });
+        toast('تمت إضافة الخبر');
+      }
+      resetNewsForm();
+      loadNewsAdmin();
+    } catch (err) {
+      toast(err.message, true);
+    }
+  });
+  document.getElementById('newsFormCancel').addEventListener('click', resetNewsForm);
+}
+
+function resetNewsForm() {
+  const form = document.getElementById('newsForm');
+  form.reset();
+  form.elements.id.value = '';
+  document.getElementById('newsFormCancel').hidden = true;
+}
+
+async function loadNewsAdmin() {
+  const container = document.getElementById('newsAdminList');
+  try {
+    const posts = await api('/news/admin');
+    if (!posts.length) { container.innerHTML = '<p>لا توجد أخبار بعد.</p>'; return; }
+    container.innerHTML = posts.map((p) => `
+      <article class="newsCard ${p.isHidden ? 'hidden-post' : ''}">
+        <span class="badge">${NEWS_CATEGORY_LABELS[p.category] || p.category}</span>
+        ${p.isPinned ? '<span class="pin">📌</span>' : ''}
+        <h3>${escapeHtml(p.title)}</h3>
+        ${p.body ? `<p>${escapeHtml(p.body)}</p>` : ''}
+        <div class="newsImages">${(p.media || []).filter((m) => m.type === 'image').map((m) => `<img src="${m.url}" alt="" />`).join('')}</div>
+        <div class="newsFiles">${(p.media || []).filter((m) => m.type === 'file').map((m) => `<a href="${m.url}" target="_blank">📎 ${escapeHtml(m.fileName || 'ملف')}</a>`).join('')}</div>
+        <div class="uploadRow">
+          <label class="uploadBtn">إضافة صورة <input type="file" accept="image/*" data-upload-image="${p.id}" hidden /></label>
+          <label class="uploadBtn">إضافة ملف <input type="file" data-upload-file="${p.id}" hidden /></label>
+        </div>
+        <div class="cardActions">
+          <button data-edit-news="${p.id}">تعديل</button>
+          <button data-hide-news="${p.id}" data-hidden="${p.isHidden}">${p.isHidden ? 'إظهار' : 'إخفاء'}</button>
+          <button data-pin-news="${p.id}" data-pinned="${p.isPinned}">${p.isPinned ? 'إلغاء التثبيت' : 'تثبيت'}</button>
+          <button data-delete-news="${p.id}">حذف</button>
+        </div>
+      </article>`).join('');
+
+    container.querySelectorAll('[data-edit-news]').forEach((btn) => btn.addEventListener('click', () => {
+      const post = posts.find((p) => p.id === btn.dataset.editNews);
+      const form = document.getElementById('newsForm');
+      form.elements.id.value = post.id;
+      form.elements.title.value = post.title;
+      form.elements.body.value = post.body || '';
+      form.elements.category.value = post.category;
+      form.elements.isPinned.checked = post.isPinned;
+      document.getElementById('newsFormCancel').hidden = false;
+    }));
+    container.querySelectorAll('[data-hide-news]').forEach((btn) => btn.addEventListener('click', async () => {
+      try {
+        await api(`/news/${btn.dataset.hideNews}`, { method: 'PATCH', body: { isHidden: btn.dataset.hidden !== 'true' } });
+        loadNewsAdmin();
+      } catch (err) { toast(err.message, true); }
+    }));
+    container.querySelectorAll('[data-pin-news]').forEach((btn) => btn.addEventListener('click', async () => {
+      try {
+        await api(`/news/${btn.dataset.pinNews}`, { method: 'PATCH', body: { isPinned: btn.dataset.pinned !== 'true' } });
+        loadNewsAdmin();
+      } catch (err) { toast(err.message, true); }
+    }));
+    container.querySelectorAll('[data-delete-news]').forEach((btn) => btn.addEventListener('click', async () => {
+      if (!confirm('حذف هذا الخبر نهائياً؟')) return;
+      try {
+        await api(`/news/${btn.dataset.deleteNews}`, { method: 'DELETE' });
+        loadNewsAdmin();
+      } catch (err) { toast(err.message, true); }
+    }));
+    container.querySelectorAll('[data-upload-image]').forEach((input) => input.addEventListener('change', () => uploadNewsMedia(input.dataset.uploadImage, input.files[0], 'image')));
+    container.querySelectorAll('[data-upload-file]').forEach((input) => input.addEventListener('change', () => uploadNewsMedia(input.dataset.uploadFile, input.files[0], 'file')));
   } catch (err) {
     container.innerHTML = `<p class="error">${escapeHtml(err.message)}</p>`;
   }
 }
 
-function bookingCardHtml(b) {
-  const rooms = (b.bookingRooms || []).map((br) => `غرفة ${br.room?.number} (${br.bedsAllocated} سرير)`).join('، ');
-  const arrival = new Date(b.arrivalDate).toLocaleDateString('ar-EG');
-  const departure = new Date(b.departureDate).toLocaleDateString('ar-EG');
-  const nightsLeft = Math.max(0, Math.ceil((new Date(b.departureDate) - Date.now()) / 86400000));
-  return `
-    <article class="bookingCard status-${b.status}">
-      <div class="bookingCardHead">
-        <strong>${BOOKING_TYPE_LABELS[b.type] || b.type}</strong>
-        <span class="badge">${BOOKING_STATUS_LABELS[b.status] || b.status}</span>
-      </div>
-      ${b.code ? `<p>رقم الحجز: <strong>${b.code}</strong></p>` : ''}
-      <p>من ${arrival} إلى ${departure}${b.status === 'checked_in' ? ` — الأيام المتبقية: ${nightsLeft}` : ''}</p>
-      ${rooms ? `<p>${rooms}</p>` : ''}
-      ${b.qrCodeUrl ? `<img class="qr" src="${b.qrCodeUrl}" alt="QR Code" />` : ''}
-      ${['pending', 'approved'].includes(b.status) ? `<button data-cancel="${b.id}">إلغاء الحجز</button>` : ''}
-    </article>`;
-}
-
-async function cancelBooking(id) {
-  if (!confirm('هل تريد إلغاء هذا الحجز؟')) return;
+async function uploadNewsMedia(newsId, file, kind) {
+  if (!file) return;
+  const fd = new FormData();
+  fd.append('file', file);
   try {
-    await api(`/bookings/${id}/cancel`, { method: 'POST' });
-    toast('تم إلغاء الحجز');
-    loadMyBookings();
+    await api(`/news/${newsId}/media/${kind}`, { method: 'POST', body: fd, isForm: true });
+    toast('تم رفع الملف');
+    loadNewsAdmin();
   } catch (err) {
     toast(err.message, true);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Bookings overview
+// ---------------------------------------------------------------------------
+const BOOKING_STATUS_LABELS = {
+  pending: 'قيد المراجعة', approved: 'مقبول', rejected: 'مرفوض',
+  checked_in: 'تم تسجيل الوصول', completed: 'مكتمل', cancelled: 'ملغى',
+};
+const BOOKING_TYPE_LABELS = { individual: 'حجز فرد', full_room: 'غرفة كاملة', retreat: 'خلوة جماعية' };
+
+function initBookings() {
+  document.getElementById('bookingStatusFilter').addEventListener('change', loadAdminBookings);
+}
+
+async function loadAdminBookings() {
+  const container = document.getElementById('adminBookingsList');
+  const status = document.getElementById('bookingStatusFilter').value;
+  try {
+    const bookings = await api(`/bookings${status ? `?status=${status}` : ''}`);
+    if (!bookings.length) { container.innerHTML = '<p>لا توجد حجوزات.</p>'; return; }
+    container.innerHTML = bookings.map((b) => `
+      <article class="bookingCard status-${b.status}">
+        <div class="bookingCardHead">
+          <strong>${BOOKING_TYPE_LABELS[b.type] || b.type}</strong>
+          <span class="badge">${BOOKING_STATUS_LABELS[b.status] || b.status}</span>
+        </div>
+        <p>${escapeHtml(b.user?.name || b.contactName || '')} — ${escapeHtml(b.phone)}</p>
+        ${b.code ? `<p>رقم الحجز: <strong>${b.code}</strong></p>` : ''}
+        <p>${new Date(b.arrivalDate).toLocaleDateString('ar-EG')} → ${new Date(b.departureDate).toLocaleDateString('ar-EG')}</p>
+      </article>`).join('');
+  } catch (err) {
+    container.innerHTML = `<p class="error">${escapeHtml(err.message)}</p>`;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Users
+// ---------------------------------------------------------------------------
+function initUsers() {
+  document.getElementById('userForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    try {
+      await api('/users', {
+        method: 'POST',
+        body: { name: fd.get('name'), email: fd.get('email'), phone: fd.get('phone') || undefined, password: fd.get('password'), roleName: fd.get('roleName') },
+      });
+      toast('تم إنشاء الحساب');
+      e.target.reset();
+      loadUsers();
+    } catch (err) {
+      toast(err.message, true);
+    }
+  });
+}
+
+async function loadUsers() {
+  const tbody = document.getElementById('usersTableBody');
+  try {
+    const { items } = await api('/users');
+    tbody.innerHTML = items.map((u) => `
+      <tr>
+        <td>${escapeHtml(u.name || '-')}</td>
+        <td>${escapeHtml(u.email || '-')}</td>
+        <td>${escapeHtml(u.role?.name || '-')}</td>
+        <td>${u.isEmailVerified ? '✅' : '❌'}</td>
+        <td>${u.isActive ? '✅' : '❌'}</td>
+        <td>${u.isActive ? `<button data-deactivate="${u.id}">إيقاف الحساب</button>` : '-'}</td>
+      </tr>`).join('');
+    tbody.querySelectorAll('[data-deactivate]').forEach((btn) => btn.addEventListener('click', async () => {
+      if (!confirm('إيقاف هذا الحساب؟')) return;
+      try {
+        await api(`/users/${btn.dataset.deactivate}`, { method: 'DELETE' });
+        loadUsers();
+      } catch (err) { toast(err.message, true); }
+    }));
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan="6" class="error">${escapeHtml(err.message)}</td></tr>`;
   }
 }

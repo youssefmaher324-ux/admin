@@ -1,84 +1,66 @@
 :root {
-  --primary: #1E1030;
-  --accent: #E1461C;
-  --bg: #FFFDF9;
-  --card: #F3EEE4;
-  --text: #1E1030;
-  --success: #1e7e34;
-  --error: #c0392b;
+  --primary: #1E1030; --accent: #E1461C; --bg: #FFFDF9; --card: #F3EEE4;
+  --text: #1E1030; --success: #1e7e34; --error: #c0392b;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Tahoma, Arial, sans-serif;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); }
 
-.topbar {
-  display: flex; justify-content: space-between; align-items: center;
-  background: var(--primary); color: #fff; padding: 14px 24px; flex-wrap: wrap; gap: 10px;
-}
-.brand { font-weight: 800; font-size: 20px; }
-.nav { display: flex; gap: 8px; flex-wrap: wrap; }
-.navBtn {
-  background: transparent; border: 1px solid rgba(255,255,255,0.3); color: #fff;
-  padding: 8px 14px; border-radius: 10px; cursor: pointer; font-size: 14px;
-}
-.navBtn:hover { background: rgba(255,255,255,0.12); }
-
-#app { max-width: 780px; margin: 0 auto; padding: 24px 16px 60px; }
-h1 { font-size: 22px; margin-bottom: 16px; }
-h2 { font-size: 18px; margin: 24px 0 10px; }
-
-.tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
-.tabBtn {
-  background: var(--card); border: none; padding: 8px 14px; border-radius: 10px;
-  cursor: pointer; font-size: 14px; color: var(--text);
-}
-.tabBtn.active { background: var(--accent); color: #fff; }
-
-form { display: flex; flex-direction: column; gap: 12px; background: var(--card); padding: 18px; border-radius: 14px; }
-label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; font-weight: 600; }
-input, select, textarea {
-  padding: 10px; border-radius: 8px; border: 1px solid #ddd; font-size: 14px; font-family: inherit;
-}
-textarea { min-height: 60px; }
-button[type="submit"], button#resendOtpBtn, button#logoutBtn {
-  background: var(--accent); color: #fff; border: none; padding: 12px; border-radius: 10px;
-  font-size: 15px; font-weight: 700; cursor: pointer; margin-top: 4px;
-}
-button[type="submit"]:hover { opacity: 0.9; }
+.loginScreen { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 16px; }
+.authForm { display: flex; flex-direction: column; gap: 12px; background: var(--card); padding: 28px; border-radius: 14px; width: 100%; max-width: 360px; }
+.authForm h1 { font-size: 20px; margin: 0 0 6px; }
+.authForm label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; font-weight: 600; }
+.authForm input { padding: 10px; border-radius: 8px; border: 1px solid #ddd; font-size: 14px; }
+.authForm button { background: var(--accent); color: #fff; border: none; padding: 12px; border-radius: 10px; font-weight: 700; cursor: pointer; }
 .hint { color: var(--error); font-size: 13px; }
 
-.resultBox { margin-top: 16px; padding: 14px; border-radius: 10px; background: var(--card); }
-.resultBox.success { background: #e6f4ea; color: var(--success); }
-.resultBox.error { background: #fbeae7; color: var(--error); }
+.topbar { display: flex; justify-content: space-between; align-items: center; background: var(--primary); color: #fff; padding: 14px 24px; flex-wrap: wrap; gap: 10px; }
+.brand { font-weight: 800; font-size: 20px; }
+.nav { display: flex; gap: 8px; flex-wrap: wrap; }
+.navBtn { background: transparent; border: 1px solid rgba(255,255,255,0.3); color: #fff; padding: 8px 14px; border-radius: 10px; cursor: pointer; font-size: 14px; }
+.navBtn:hover { background: rgba(255,255,255,0.12); }
 
-.newsList, .bookingsList { display: flex; flex-direction: column; gap: 14px; }
-.newsCard, .bookingCard {
-  background: var(--card); border-radius: 14px; padding: 16px; position: relative;
-}
-.newsCard.pinned { border: 2px solid var(--accent); }
-.pin { position: absolute; top: 10px; left: 10px; font-size: 12px; }
-.badge {
-  display: inline-block; background: var(--primary); color: #fff; font-size: 12px;
-  padding: 3px 10px; border-radius: 999px; margin-bottom: 6px;
-}
-.newsImages { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
-.newsImages img { width: 100px; height: 100px; object-fit: cover; border-radius: 8px; }
-.newsFiles { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
-.newsFiles a { color: var(--accent); font-size: 13px; }
-
-.bookingCardHead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
-.bookingCard.status-approved { border-left: 4px solid var(--success); }
-.bookingCard.status-rejected, .bookingCard.status-cancelled { border-left: 4px solid var(--error); }
-.bookingCard img.qr { width: 140px; height: 140px; margin-top: 10px; border-radius: 8px; }
-.bookingCard button { margin-top: 10px; background: var(--error); color: #fff; border: none; padding: 8px 14px; border-radius: 8px; cursor: pointer; }
-
+#app { max-width: 1000px; margin: 0 auto; padding: 24px 16px 60px; }
+h1 { font-size: 22px; margin-bottom: 16px; }
 .view[hidden] { display: none; }
 
-.toast {
-  position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
-  background: var(--primary); color: #fff; padding: 12px 20px; border-radius: 10px; z-index: 999;
-  max-width: 90vw;
-}
-.toast.error { background: var(--error); }
+.statsGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 14px; }
+.statCard { background: var(--card); border-radius: 14px; padding: 18px; text-align: center; display: flex; flex-direction: column; gap: 4px; }
+.statNum { font-size: 28px; font-weight: 800; color: var(--accent); }
 
+.inlineForm { display: flex; gap: 8px; flex-wrap: wrap; background: var(--card); padding: 14px; border-radius: 12px; margin-bottom: 16px; align-items: center; }
+.inlineForm.vertical { flex-direction: column; align-items: stretch; }
+.inlineForm input, .inlineForm select, .inlineForm textarea { padding: 9px; border-radius: 8px; border: 1px solid #ddd; font-size: 14px; font-family: inherit; flex: 1; min-width: 140px; }
+.inlineForm textarea { min-height: 60px; }
+.inlineForm button { background: var(--accent); color: #fff; border: none; padding: 10px 16px; border-radius: 8px; cursor: pointer; font-weight: 700; }
+.checkboxLabel { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+
+.dataTable { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 12px; overflow: hidden; }
+.dataTable th, .dataTable td { padding: 10px 12px; text-align: right; border-bottom: 1px solid #e6ddcd; font-size: 14px; }
+.dataTable button { margin-inline-end: 4px; background: var(--primary); color: #fff; border: none; padding: 6px 10px; border-radius: 6px; font-size: 12px; cursor: pointer; }
+
+.newsAdminList { display: flex; flex-direction: column; gap: 14px; }
+.newsCard { background: var(--card); border-radius: 14px; padding: 16px; position: relative; }
+.newsCard.hidden-post { opacity: 0.55; }
+.pin { position: absolute; top: 10px; left: 10px; }
+.badge { display: inline-block; background: var(--primary); color: #fff; font-size: 12px; padding: 3px 10px; border-radius: 999px; margin-bottom: 6px; }
+.newsImages { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.newsImages img { width: 90px; height: 90px; object-fit: cover; border-radius: 8px; }
+.newsFiles { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.newsFiles a { color: var(--accent); font-size: 13px; }
+.uploadRow { display: flex; gap: 10px; margin-top: 10px; }
+.uploadBtn { background: #fff; border: 1px dashed #ccc; padding: 6px 12px; border-radius: 8px; font-size: 13px; cursor: pointer; }
+.cardActions { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+.cardActions button { background: var(--primary); color: #fff; border: none; padding: 6px 12px; border-radius: 8px; font-size: 12px; cursor: pointer; }
+
+.filters { margin-bottom: 14px; }
+.filters select { padding: 8px; border-radius: 8px; border: 1px solid #ddd; }
+.bookingsList { display: flex; flex-direction: column; gap: 12px; }
+.bookingCard { background: var(--card); border-radius: 12px; padding: 14px; }
+.bookingCardHead { display: flex; justify-content: space-between; margin-bottom: 6px; }
+.bookingCard.status-approved { border-left: 4px solid var(--success); }
+.bookingCard.status-rejected, .bookingCard.status-cancelled { border-left: 4px solid var(--error); }
+
+.toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--primary); color: #fff; padding: 12px 20px; border-radius: 10px; z-index: 999; max-width: 90vw; }
+.toast.error { background: var(--error); }
 .error { color: var(--error); }
